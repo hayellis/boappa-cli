@@ -1,0 +1,46 @@
+min_version = "2026.10.4"  # [secrets.fnox] and task `secrets`
+
+[settings]
+experimental = true  # mise secrets is experimental
+
+[env]
+_.path = ["{{config_root}}/node_modules/.bin"]
+
+[tools]
+fnox = "1.52"
+node = "24"
+pnpm = "10"
+
+# BOAPPA_EMAIL / BOAPPA_PASSWORD come from 1Password via fnox (see fnox.toml).
+# Needs the system `op` (AUR/pacman 1password-cli): the desktop-app integration only
+# trusts a setgid onepassword-cli binary, so a mise-installed op cannot connect.
+# Only tasks that list them in `secrets` receive them; output is redacted.
+[secrets.fnox]
+
+[tasks.install]
+description = "Install dependencies"
+run = "pnpm install"
+
+[tasks.build]
+description = "Compile TypeScript to dist/"
+run = "tsc -p tsconfig.json"
+
+[tasks.dev]
+description = "Run the CLI from source (e.g. mise run dev -- societies)"
+run = "tsx src/cli.ts"
+
+[tasks.typecheck]
+description = "Type-check without emitting"
+run = "tsc -p tsconfig.test.json"
+
+[tasks.test]
+description = "Run the test suite"
+run = "vitest run"
+
+[tasks.login]
+description = "Log in to Boappa with credentials from 1Password"
+secrets = ["BOAPPA_EMAIL", "BOAPPA_PASSWORD"]
+# Hand the task the terminal so prompts work (mise then skips output redaction;
+# the CLI never prints the credentials).
+interactive = true
+run = "tsx src/cli.ts login"
