@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)release, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: write # create GitHub Releases and upload assets
+  id-token: write # npm trusted publishing (OIDC) and provenance
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    env:
+      MISE_ENABLE_TOOLS: node,pnpm
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: jdx/mise-action@v5
+        with:
+          cache_key_prefix: mise-v0-node-pnpm
+
+      - name: Check tag matches package.json version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: mise run typecheck
+
+      - name: Test
+        run: mise run test
+
+      - name: Build
+        run: mise run build
+
+      - name: Bundle
+        run: mise run bundle
+
+      - name: Pack
+        run: |
+          pnpm pack --pack-destination out
+          cd out
+          sha256sum *.tgz boappa-cli.mjs > SHA256SUMS
+          cat SHA256SUMS
+
+      # npm before the GitHub Release: the update check reads the latest release, so a release
+      # only becomes "latest" once its npm package exists too.
+      - name: Publish to npmjs.org
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          if npm view "$name@${TAG#v}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "$name@${TAG#v} is already on npmjs.org; skipping"
+            exit 0
+          fi
+          if [ -n "$NPM_TOKEN" ]; then
+            # npm expands ${NPM_TOKEN} itself, so the token never lands in the file.
+            echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$RUNNER_TEMP/.npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
+          fi
+          # Without NPM_TOKEN, npm authenticates through trusted publishing (OIDC).
+          npm publish ./out/*.tgz  # ./ so npm reads a path, not GitHub shorthand
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=(out/*.tgz out/boappa-cli.mjs out/SHA256SUMS)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --generate-notes --verify-tag
+          fi

@@ -1,7 +1,12 @@
 {
-  "name": "boappa-cli",
+  "name": "@hayellis/boappa-cli",
   "version": "0.1.0",
   "description": "Command-line client for the Boappa (boappa.se) platform",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hayellis/boappa-cli.git"
+  },
   "type": "module",
   "bin": {
     "boappa-cli": "dist/cli.js"
@@ -9,6 +14,10 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "engines": {
     "node": ">=24"
   },
@@ -24,6 +33,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "esbuild": "0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
