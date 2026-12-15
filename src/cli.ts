@@ -20,6 +20,9 @@ import {
 } from "./commands/events.js";
 import { ticketCommand, ticketsCommand } from "./commands/tickets.js";
 import { chatCommand, chatsCommand } from "./commands/chat.js";
+import { updateCommand } from "./commands/update.js";
+import { defaultConfigDir } from "./config.js";
+import { WORKER_ENV, checkForUpdates, refreshCache } from "./update.js";
 
 // Exit quietly when the reader goes away (e.g. `boappa-cli feed | head`).
 for (const stream of [process.stdout, process.stderr]) {
@@ -56,7 +59,21 @@ const program = new Command("boappa-cli")
   .addCommand(ticketsCommand())
   .addCommand(ticketCommand())
   .addCommand(chatsCommand())
-  .addCommand(chatCommand());
+  .addCommand(chatCommand())
+  .addCommand(updateCommand());
+
+// The detached update-check process (see spawnBackgroundCheck) refreshes the cache and exits.
+const workerConfigDir = process.env[WORKER_ENV];
+if (workerConfigDir) {
+  await refreshCache(workerConfigDir).catch(() => undefined);
+  process.exit(0);
+}
+
+// Notice from the last check (at most daily, in the background); never fails the command.
+// Skipped for `update`, which checks itself.
+if (process.argv[2] !== "update") {
+  await checkForUpdates({ current: VERSION, configDir: defaultConfigDir() }).catch(() => undefined);
+}
 
 try {
   await program.parseAsync();

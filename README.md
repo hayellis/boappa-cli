@@ -4,7 +4,35 @@ TypeScript command-line client for [Boappa](https://boappa.se), the app many Swe
 
 The CLI only reads data. Use `boappa-cli api` for anything else.
 
-## Setup
+## Install
+
+boappa-cli needs Node 24 or newer. Releases are published to [npmjs.org](https://www.npmjs.com/package/@hayellis/boappa-cli) as `@hayellis/boappa-cli`, and attached to each [GitHub Release](https://github.com/hayellis/boappa-cli/releases) as a single file, `boappa-cli.mjs`. Neither needs an account or token.
+
+**With mise (recommended).** Add boappa-cli to your global mise config (`~/.config/mise/config.toml`), then run `mise install`:
+
+```toml
+[tools]
+node = "24"  # boappa-cli runs on node; mise doesn't add it for you
+"npm:@hayellis/boappa-cli" = { version = "latest", minimum_release_age = "0s", allow_low_downloads = true }
+```
+
+To skip npm and use the single-file release instead, replace the second line with:
+
+```toml
+"github:hayellis/boappa-cli" = { version = "latest", asset_pattern = "boappa-cli.mjs", bin = "boappa-cli", minimum_release_age = "0s" }
+```
+
+By default, mise waits 24 hours before using a new release; `minimum_release_age = "0s"` lets you get one on the day it's published. For `npm:` tools, mise also refuses packages that are new or rarely downloaded, as a supply-chain safeguard, and boappa-cli is both. `allow_low_downloads = true` approves this package. The `github:` install isn't affected. To pin a version, use `version = "0.2.0"` instead of `latest`.
+
+**With npm:**
+
+```bash
+npm install -g @hayellis/boappa-cli
+```
+
+**Updating.** `boappa-cli update` uses whatever installed it: `mise upgrade` for a mise tool, `npm install -g` for npm.
+
+## Development setup
 
 Tools (Node 24, pnpm 10, [fnox](https://fnox.jdx.dev)) are managed with [mise](https://mise.jdx.dev):
 
@@ -96,6 +124,12 @@ boappa-cli api '/{society}/ticket/board' -q page=0 -q status=open
 boappa-cli api /documents/get-per-societies -f 'societyIds=["{society}"]'
 ```
 
+### `boappa-cli update`
+
+Installs the latest release, using the same method that installed boappa-cli: `mise upgrade npm:@hayellis/boappa-cli` or `mise upgrade github:hayellis/boappa-cli` for a mise tool, and `npm install -g @hayellis/boappa-cli@<latest>` for npm. `--check` only reports, and exits with 1 when an update is available. A source checkout or a downloaded `boappa-cli.mjs` isn't updated: use `git pull` in a checkout, or download the file again.
+
+Otherwise, boappa-cli checks for a new version at most once a day. The check runs in a background process and doesn't slow commands down, and the result is cached in `~/.config/boappa/update-check.json`. When a newer version exists, commands print a one-line notice on stderr. The check is skipped when stderr isn't a terminal, when `CI` is set, or with `BOAPPA_NO_UPDATE_CHECK=1`. The check reads the latest release from GitHub's public API, so it needs no token.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -105,6 +139,7 @@ boappa-cli api /documents/get-per-societies -f 'societyIds=["{society}"]'
 | `BOAPPA_TOKEN` | Session token to use when no login is cached |
 | `BOAPPA_VERBOSE=1` | Log each HTTP request (method, path, status, ms) to stderr |
 | `BOAPPA_BASE_URL` | Override the API host (default `https://wapi.boappa.se`; staging is `https://stagingapi.boappa.se`) |
+| `BOAPPA_NO_UPDATE_CHECK=1` | Turn off the daily check for a new boappa-cli version |
 
 ## Credentials from 1Password
 
@@ -115,7 +150,7 @@ boappa-cli api /documents/get-per-societies -f 'societyIds=["{society}"]'
 | `BOAPPA_EMAIL` | `op://Personal/app.boappa.se/username` |
 | `BOAPPA_PASSWORD` | `op://Personal/app.boappa.se/password` |
 
-Only the `login` task receives them. To use a different item, edit `fnox.toml`. The 1Password CLI must be the system package (the desktop-app integration rejects a mise-installed `op`); see `../phm-cli/README.md` for the one-time setup.
+Only the `login` task receives them. To use a different item, edit `fnox.toml`. The 1Password CLI must be the system package (the desktop-app integration rejects a mise-installed `op`); see the [phm-cli README](https://github.com/hayellis/phm-cli#readme) for the one-time setup.
 
 ## Privacy
 
@@ -129,3 +164,20 @@ Only the `login` task receives them. To use a different item, edit `fnox.toml`. 
 mise run typecheck
 mise run test
 ```
+
+CI (`.github/workflows/ci.yml`) runs typecheck, test, build and bundle on every push to `master` and on pull requests.
+
+## Releasing
+
+Merge changes through pull requests: the release notes are generated from the PRs merged since the last tag. Then, on an up-to-date `master`:
+
+```bash
+mise run bump -- minor --dry-run   # preview: 0.1.0 → 0.2.0
+mise run bump -- minor --push      # or patch, major, or an explicit 0.2.0
+```
+
+`bump` refuses to run unless the tree is clean, you're on `master`, `master` matches `origin/master`, and the tag doesn't exist yet. It runs typecheck and tests, then sets the version in `package.json` and `src/version.ts`, commits `Release vX.Y.Z` and creates an annotated tag. If any of that fails, it puts everything back. With `--push` it pushes `master` and the tag together, which starts the release. Without it, it prints the push command.
+
+The release workflow checks that the tag matches `package.json` and runs the checks. It then publishes `@hayellis/boappa-cli` to npmjs.org with provenance, skipping a version that is already there. Finally it attaches `hayellis-boappa-cli-<version>.tgz`, the bundled `boappa-cli.mjs` and `SHA256SUMS` to a GitHub Release. npm comes first because the update check reads the latest GitHub Release, so a release is announced only after its npm package exists. To re-run the workflow for an existing tag, use *Run workflow* on the Release action with that tag.
+
+**npm publishing.** The first publish uses an npm token: a granular token with publish rights, saved as the repo secret `NPM_TOKEN`. Once the package exists, add a trusted publisher on its npmjs.org settings page (GitHub Actions, repo `hayellis/boappa-cli`, workflow `release.yml`, allowed to `npm publish`) and delete the secret. Without `NPM_TOKEN`, the workflow authenticates through trusted publishing (OIDC).

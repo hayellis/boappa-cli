@@ -29,6 +29,10 @@ run = "tsc -p tsconfig.json"
 description = "Run the CLI from source (e.g. mise run dev -- societies)"
 run = "tsx src/cli.ts"
 
+[tasks.bundle]
+description = "Bundle the CLI into one executable file, out/boappa-cli.mjs (attached to releases)"
+run = "tsx scripts/bundle.ts"
+
 [tasks.typecheck]
 description = "Type-check without emitting"
 run = "tsc -p tsconfig.test.json"
@@ -36,6 +40,10 @@ run = "tsc -p tsconfig.test.json"
 [tasks.test]
 description = "Run the test suite"
 run = "vitest run"
+
+[tasks.bump]
+description = "Bump the version, commit and tag it (e.g. mise run bump -- minor --push; --dry-run to preview)"
+run = "tsx scripts/bump.ts"
 
 [tasks.login]
 description = "Log in to Boappa with credentials from 1Password"

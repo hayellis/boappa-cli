@@ -6,3 +6,4 @@ dist/
 session.json
 *.js.map
 recovered/
+out/
