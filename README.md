@@ -181,3 +181,7 @@ mise run bump -- minor --push      # or patch, major, or an explicit 0.2.0
 The release workflow checks that the tag matches `package.json` and runs the checks. It then publishes `@hayellis/boappa-cli` to npmjs.org with provenance, skipping a version that is already there. Finally it attaches `hayellis-boappa-cli-<version>.tgz`, the bundled `boappa-cli.mjs` and `SHA256SUMS` to a GitHub Release. npm comes first because the update check reads the latest GitHub Release, so a release is announced only after its npm package exists. To re-run the workflow for an existing tag, use *Run workflow* on the Release action with that tag.
 
 **npm publishing.** The first publish uses an npm token: a granular token with publish rights, saved as the repo secret `NPM_TOKEN`. Once the package exists, add a trusted publisher on its npmjs.org settings page (GitHub Actions, repo `hayellis/boappa-cli`, workflow `release.yml`, allowed to `npm publish`) and delete the secret. Without `NPM_TOKEN`, the workflow authenticates through trusted publishing (OIDC).
+
+## License
+
+[MIT](LICENSE)
